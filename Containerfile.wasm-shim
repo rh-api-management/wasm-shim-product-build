@@ -25,7 +25,13 @@ COPY ./wasm-shim/vendor-protobufs vendor-protobufs
 
 COPY wasm-shim/LICENSE /licenses/LICENSE
 
-RUN cargo build --target=wasm32-wasip1 --release --offline
+# Link as a WASI reactor so constructors run at VM startup, before Envoy
+# calls the allocator. Remove these flags once rust-toolset links
+# crt1-reactor.o by default, as upstream Rust does since 1.100
+RUN libdir="$(rustc --target wasm32-wasip1 --print target-libdir)" \
+    && cargo rustc --target wasm32-wasip1 --release --offline --lib -- \
+        -C "link-arg=${libdir}/self-contained/crt1-reactor.o" \
+        -C link-arg=--export=_initialize
 USER 1001
 
 # ------------------------------------------------------------------------------
